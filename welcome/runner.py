@@ -7,6 +7,7 @@ import logging
 import os
 from pathlib import Path
 import sqlite3
+import sys
 import time
 import uuid
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -244,6 +245,10 @@ def parser():
 
 
 def main(argv=None):
+    # Redirected Windows output may otherwise use cp1252 and fail on Russian text.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='backslashreplace')
     os.umask(0o077)
     args = parser().parse_args(argv)
     try:
@@ -304,3 +309,8 @@ def main(argv=None):
     except KeyboardInterrupt:
         print('Запуск прерван. Незавершённая попытка будет считаться unknown, без автоматического повтора.')
         return 130
+    finally:
+        logger = logging.getLogger('welcome')
+        for handler in logger.handlers:
+            handler.close()
+        logger.handlers.clear()

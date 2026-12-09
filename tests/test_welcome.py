@@ -269,8 +269,19 @@ class IntegrationTests(Base):
         with patch('welcome.runner.Config.load',return_value=self.cfg),patch('welcome.runner.Directory',side_effect=AssertionError),patch('welcome.runner.deliver',side_effect=self.successful) as sending:
             self.assertEqual(main(['test-send','--to','test@example.org']),0)
         self.assertEqual(sending.call_args.args[2],['test@example.org']); self.assertFalse(self.cfg.state.exists())
+        import logging
+        self.assertEqual(logging.getLogger('welcome').handlers,[])
+        (self.cfg.logs/'welcome.log').unlink()  # Must also work on Windows.
+
 
 class ConfigTests(Base):
+    def test_cli_output_with_non_utf8_console_encoding(self):
+        import os, subprocess, sys
+        with patch.dict(os.environ, {'PYTHONIOENCODING':'cp1252'}):
+            result=subprocess.run([sys.executable,str(ROOT/'welcome_sender.py'),'--help'],capture_output=True)
+        self.assertEqual(result.returncode,0)
+        self.assertIn('Приветственные',result.stdout.decode('utf-8'))
+
     def test_quotes_env_priority(self):
         file=self.root/'.env'; file.write_text('ORG_IDS=10,20\nWELCOME_SINCE=2026-12-09T00:00:00+03:00\nSMTP_FROM_NAME="Test name"\n')
         with patch.dict('os.environ',{'ORG_IDS':'30'}): cfg=Config.load(file)
